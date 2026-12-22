@@ -86,8 +86,15 @@ class CandidateController extends Controller
             return response()->json(['message' => 'Data paslon tidak ditemukan.'], 404);
         }
 
-        $electionId = $candidate->election_id ? (string) $candidate->election_id : null;
+        $requestedElectionId = $request->input('election_id');
+        $electionId = $requestedElectionId !== null && $requestedElectionId !== ''
+            ? (string) $requestedElectionId
+            : ($candidate->election_id ? (string) $candidate->election_id : null);
         $election = $electionId ? Election::find($electionId) : null;
+
+        if ($requestedElectionId && ! $election) {
+            return response()->json(['message' => 'Data pemilihan tidak ditemukan.'], 422);
+        }
 
         $uniqueRule = Rule::unique('mongodb.candidates', 'candidate_number')->ignore($id, '_id');
         if ($electionId) {
@@ -103,6 +110,7 @@ class CandidateController extends Controller
             : 'nullable|string|max:255';
 
         $data = $request->validate([
+            'election_id' => 'nullable|string',
             'candidate_number' => ['required', 'string', 'max:10', $uniqueRule],
             'name' => 'required|string|max:255',
             'vice_name' => $viceRule,
@@ -119,6 +127,7 @@ class CandidateController extends Controller
         }
 
         $candidate->update([
+            'election_id' => $election ? (string) $election->_id : $candidate->election_id,
             'candidate_number' => $data['candidate_number'],
             'name' => $data['name'],
             'vice_name' => isset($data['vice_name']) && trim((string) $data['vice_name']) !== '' ? trim((string) $data['vice_name']) : null,

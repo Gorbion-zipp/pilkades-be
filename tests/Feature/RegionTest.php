@@ -4,6 +4,8 @@ use App\Models\Admin;
 use App\Models\Region;
 use App\Models\Voter;
 use App\Services\JwtService;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\UsesMongo;
 
 uses(UsesMongo::class);
@@ -88,4 +90,54 @@ it('mencegah penghapusan wilayah yang masih memiliki sub wilayah atau dpt', func
     ]);
 
     $this->withToken($token)->deleteJson('/api/v1/admin/regions/'.$banjar->_id)->assertStatus(422);
+});
+
+it('menyinkronkan wilayah bali dari api secara idempoten tanpa menghapus banjar', function () {
+    $token = regionAdminToken();
+
+    $existingKab = Region::create(['name' => 'Kabupaten Badung', 'level' => 'kabupaten', 'code' => '5103']);
+    $existingKec = Region::create([
+        'name' => 'Kecamatan Kuta Utara',
+        'level' => 'kecamatan',
+        'parent_id' => (string) $existingKab->_id,
+        'kabupaten_id' => (string) $existingKab->_id,
+    ]);
+    $existingKel = Region::create([
+        'name' => 'Desa Canggu',
+        'level' => 'kelurahan',
+        'parent_id' => (string) $existingKec->_id,
+        'kabupaten_id' => (string) $existingKab->_id,
+        'kecamatan_id' => (string) $existingKec->_id,
+    ]);
+    $existingBanjar = Region::create([
+        'name' => 'Banjar Canggu',
+        'level' => 'banjar',
+        'parent_id' => (string) $existingKel->_id,
+        'kabupaten_id' => (string) $existingKab->_id,
+        'kecamatan_id' => (string) $existingKec->_id,
+        'kelurahan_id' => (string) $existingKel->_id,
+    ]);
+
+    Http::fake([
+        'https://www.emsifa.com/api-wilayah-indonesia/api/regencies/51.json' => Http::response([
+            ['id' => '5103', 'province_id' => '51', 'name' => 'KABUPATEN BADUNG'],
+        ]),
+        'https://www.emsifa.com/api-wilayah-indonesia/api/districts/5103.json' => Http::response([
+            ['id' => '5103030', 'regency_id' => '5103', 'name' => 'KUTA UTARA'],
+        ]),
+        'https://www.emsifa.com/api-wilayah-indonesia/api/villages/5103030.json' => Http::response([
+            ['id' => '5103030001', 'district_id' => '5103030', 'name' => 'CANGGU'],
+            ['id' => '5103030002', 'district_id' => '5103030', 'name' => 'DALUNG'],
+        ]),
+    ]);
+
+    $res = $this->withToken($token)->postJson('/api/v1/admin/regions/sync-bali');
+    $res->assertOk()
+        ->assertJsonPath('stats.kabupaten.existing', 1)
+        ->assertJsonPath('stats.kecamatan.existing', 1)
+        ->assertJsonPath('stats.kelurahan.existing', 1)
+        ->assertJsonPath('stats.kelurahan.created', 1);
+
+    expect(Region::where('level', 'kelurahan')->count())->toBe(2);
+    expect(Region::find((string) $existingBanjar->_id))->not->toBeNull();
 });

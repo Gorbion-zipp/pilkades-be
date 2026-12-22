@@ -28,9 +28,10 @@ class Candidate extends Model
     /**
      * Bentuk data paslon yang dikirim ke frontend.
      *
+     * @param  array<string, mixed>|null  $electionInfo
      * @return array<string, mixed>
      */
-    public function toApi(int $voteCount = 0): array
+    public function toApi(int $voteCount = 0, ?array $electionInfo = null): array
     {
         return [
             'id' => (string) $this->_id,
@@ -42,6 +43,7 @@ class Candidate extends Model
             'vision_mission' => $this->vision_mission,
             'photo_url' => $this->photo_url,
             'votes' => $voteCount,
+            'election' => $electionInfo,
         ];
     }
 }

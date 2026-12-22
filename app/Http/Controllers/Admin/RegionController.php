@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Region;
 use App\Models\Voter;
+use App\Services\BaliRegionSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 class RegionController extends Controller
 {
@@ -206,5 +208,26 @@ class RegionController extends Controller
         $region->delete();
 
         return response()->json(['message' => 'Data wilayah berhasil dihapus.']);
+    }
+
+    public function syncBali(BaliRegionSyncService $syncService): JsonResponse
+    {
+        set_time_limit(120);
+
+        try {
+            $stats = $syncService->sync();
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 502);
+        }
+
+        return response()->json([
+            'message' => sprintf(
+                'Sinkronisasi wilayah Bali selesai: +%d Kab/Kota, +%d Kecamatan, +%d Kelurahan/Desa ditambahkan.',
+                $stats['kabupaten']['created'],
+                $stats['kecamatan']['created'],
+                $stats['kelurahan']['created'],
+            ),
+            'stats' => $stats,
+        ]);
     }
 }

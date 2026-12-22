@@ -38,6 +38,7 @@ Route::middleware('jwt:admin')->prefix('admin')->group(function () {
 
     Route::get('/regions', [RegionController::class, 'index']);
     Route::post('/regions', [RegionController::class, 'store']);
+    Route::post('/regions/sync-bali', [RegionController::class, 'syncBali']);
     Route::put('/regions/{id}', [RegionController::class, 'update']);
     Route::delete('/regions/{id}', [RegionController::class, 'destroy']);
 
