@@ -18,6 +18,7 @@ class VoterBallot extends Model
         'voter_id',
         'election_id',
         'election_round_id',
+        'candidate_id',
         'voted_at',
     ];
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Candidate;
 use App\Models\Election;
 use App\Models\ElectionPeriod;
+use App\Models\ElectionRound;
 use App\Models\Region;
 use App\Models\Vote;
 use App\Models\Voter;
@@ -58,6 +59,25 @@ class DashboardController extends Controller
 
         $activePeriod = ElectionPeriod::activePeriod();
 
+        $allCandidatesMap = Candidate::all()->keyBy(fn (Candidate $c) => (string) $c->_id)->all();
+        $roundMap = ElectionRound::all()->keyBy(fn (ElectionRound $r) => (string) $r->_id)->all();
+        $ballotsByVoter = [];
+        foreach (VoterBallot::orderBy('voted_at', 'desc')->get() as $ballot) {
+            $el = $electionMap[(string) $ballot->election_id] ?? null;
+            $rnd = $roundMap[(string) $ballot->election_round_id] ?? null;
+            $cand = $ballot->candidate_id ? ($allCandidatesMap[(string) $ballot->candidate_id] ?? null) : null;
+            $ballotsByVoter[(string) $ballot->voter_id][] = [
+                'election_name' => $el?->name ?? 'Pemilihan',
+                'position_label' => $el ? Election::positionLabel((string) $el->position_type) : '-',
+                'round_number' => $rnd ? (int) $rnd->round_number : 1,
+                'candidate_number' => $cand?->candidate_number,
+                'candidate_name' => $cand
+                    ? ($cand->name.($cand->vice_name ? ' & '.$cand->vice_name : ''))
+                    : null,
+                'voted_at' => $ballot->voted_at,
+            ];
+        }
+
         return response()->json([
             'stats' => [
                 'total_dpt' => $totalDpt,
@@ -75,7 +95,12 @@ class DashboardController extends Controller
 
                 return $data;
             })->all(),
-            'voters' => $voters->map(fn (Voter $voter) => $voter->toApi($regionMap))->all(),
+            'voters' => $voters->map(function (Voter $voter) use ($regionMap, $ballotsByVoter) {
+                $data = $voter->toApi($regionMap);
+                $data['ballots'] = $ballotsByVoter[(string) $voter->_id] ?? [];
+
+                return $data;
+            })->all(),
             'candidates' => $candidates
                 ->map(function (Candidate $candidate) use ($electionMap, $regionMap, $periodMap) {
                     $election = $candidate->election_id ? ($electionMap[(string) $candidate->election_id] ?? null) : null;

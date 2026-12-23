@@ -168,6 +168,7 @@ class VoteController extends Controller
             'voter_id' => (string) $voter->_id,
             'election_id' => (string) $election->_id,
             'election_round_id' => (string) $round->_id,
+            'candidate_id' => (string) $candidate->_id,
             'voted_at' => now()->toIso8601String(),
         ]);
 

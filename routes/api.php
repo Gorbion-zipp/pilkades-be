@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\CandidateController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DocumentSettingController;
 use App\Http\Controllers\Admin\ElectionController;
 use App\Http\Controllers\Admin\ElectionPeriodController;
 use App\Http\Controllers\Admin\ElectionRoundController;
@@ -74,5 +75,9 @@ Route::middleware('jwt:admin')->prefix('admin')->group(function () {
     Route::delete('/candidates/{id}', [CandidateController::class, 'destroy']);
 
     Route::get('/export/election/{electionId}', [ExportController::class, 'exportElection']);
+    Route::get('/export/election/{electionId}/pdf', [ExportController::class, 'exportElectionPdf']);
     Route::get('/export/voters', [ExportController::class, 'exportVoters']);
+
+    Route::get('/document-settings', [DocumentSettingController::class, 'show']);
+    Route::post('/document-settings', [DocumentSettingController::class, 'update']);
 });
